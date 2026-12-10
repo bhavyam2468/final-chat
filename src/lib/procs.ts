@@ -47,12 +47,13 @@ export async function procStart(st: Settings, o: { name: string; command: string
   // stdin stays open so proc_write can talk to the process later (repls, prompts, interactive CLIs)
   const child = spawn(sp.cmd, sp.args, { cwd: sp.cwd, env: { ...sp.env, ...o.env, FORCE_COLOR: "0", CI: "1", BROWSER: "none" }, detached: true, stdio: ["pipe", "pipe", "pipe"] });
   const p: Proc = { name, command: o.command, cwd: o.cwd, host, child, log: "", dropped: 0, started: Date.now(), exit: null, ports: new Set() };
-  const onData = (d: Buffer) => {
+  const onData = (d: string) => {
     // eslint-disable-next-line no-control-regex
-    const s = d.toString().replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+    const s = d.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
     p.log += s; scanPorts(p, s);
     if (p.log.length > MAX_LOG) { const cut = p.log.length - MAX_LOG * 0.8; p.dropped += cut; p.log = p.log.slice(cut); }
   };
+  child.stdout!.setEncoding("utf8"); child.stderr!.setEncoding("utf8");
   child.stdout!.on("data", onData); child.stderr!.on("data", onData);
   child.on("exit", (code, sig) => { p.exit = code ?? (sig ? 128 : 1); });
   child.on("error", (e) => { p.log += `\n${e}`; p.exit = 1; });

@@ -61,7 +61,9 @@ function spawnRun(cmd: string, args: string[], o: { cwd: string; env: NodeJS.Pro
   return new Promise((res) => {
     const p = spawn(cmd, args, { cwd: o.cwd, env: o.env });
     let out = "";
-    const cap = (d: Buffer) => { const s = d.toString(); if (out.length < 400000) out += s; o.onData?.(s); };
+    // decode as streams: a multibyte character split across two chunks would otherwise turn into U+FFFD
+    p.stdout.setEncoding("utf8"); p.stderr.setEncoding("utf8");
+    const cap = (s: string) => { if (out.length < 400000) out += s; o.onData?.(s); };
     const t = setTimeout(() => { p.kill("SIGKILL"); out += `\n(timeout after ${Math.round(o.timeout / 1000)}s)`; }, o.timeout);
     p.stdout.on("data", cap); p.stderr.on("data", cap);
     const kill = () => { out += "\n(stopped by the user)"; try { p.kill("SIGTERM"); setTimeout(() => p.kill("SIGKILL"), 1500); } catch {} };

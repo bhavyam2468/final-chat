@@ -38,15 +38,15 @@ const terms: Map<string, Term> = (g.__terms ??= new Map());
 
 /** node-pty when it built; null → `script` fallback (fixed size). */
 function ptyLib(): typeof import("node-pty") | null {
-  if (g.__ptyLib) return g.__ptyLib;
+  // cache the miss too, so a missing native build is not re-required on every terminal open
+  if (g.__ptyLib !== undefined) return g.__ptyLib;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const lib = require("node-pty") as typeof import("node-pty");
-    g.__ptyLib = lib;
-    return lib;
+    g.__ptyLib = require("node-pty") as typeof import("node-pty");
   } catch {
-    return null;
+    g.__ptyLib = null;
   }
+  return g.__ptyLib;
 }
 
 /** util-linux `script` gives us the fallback pseudo-tty; the server's PATH can be unusual, so look in the usual places. */
@@ -87,8 +87,7 @@ function emit(p: Term, e: { t: "data" | "exit"; chunk?: string; code?: number })
   p.listeners.forEach((l) => l(e));
 }
 
-function feed(p: Term, d: Buffer) {
-  const s = d.toString();
+function feed(p: Term, s: string) {
   p.log += s; emit(p, { t: "data", chunk: s });
   if (p.log.length > MAX_LOG) { const cut = p.log.length - MAX_LOG * 0.8; p.dropped += cut; p.log = p.log.slice(cut); }
 }
@@ -123,7 +122,7 @@ export function termCreate(st: Settings, o: { host?: boolean; cols?: number; row
     const session = pty.spawn(shell, args, { name: "xterm-256color", cols, rows, cwd, env });
     p.pty = { write: (d) => session.write(d), resize: (c, r) => session.resize(c, r), kill: () => session.kill(), pid: session.pid };
     p.cols = session.cols ?? cols; p.rows = session.rows ?? rows;
-    session.onData((d) => feed(p, Buffer.from(d)));
+    session.onData((d) => feed(p, d));
     session.onExit(({ exitCode }) => { p.exit = exitCode; emit(p, { t: "exit", code: p.exit }); terms.delete(p.id); });
   } else {
     const prelude = `stty rows ${rows} cols ${cols} 2>/dev/null; `;
@@ -137,10 +136,12 @@ export function termCreate(st: Settings, o: { host?: boolean; cols?: number; row
     }
     const child = spawn(scriptBin(), ["-qfc", inner, "/dev/null"], { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
     p.child = child;
-    child.stdout!.on("data", (d: Buffer) => feed(p, d));
-    child.stderr!.on("data", (d: Buffer) => feed(p, d));
+    // decode as streams so a multibyte character split across chunks (the prompt's arrow, any UTF-8 output) stays intact
+    child.stdout!.setEncoding("utf8"); child.stderr!.setEncoding("utf8");
+    child.stdout!.on("data", (d: string) => feed(p, d));
+    child.stderr!.on("data", (d: string) => feed(p, d));
     child.on("exit", (code, sig) => { p.exit = code ?? (sig ? 128 : 1); emit(p, { t: "exit", code: p.exit }); terms.delete(p.id); });
-    child.on("error", (e) => { feed(p, Buffer.from(String(e))); p.exit = 1; });
+    child.on("error", (e) => { feed(p, String(e)); p.exit = 1; });
   }
   terms.set(p.id, p);
   return { ok: true, id: p.id };
