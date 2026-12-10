@@ -2,8 +2,10 @@ import { NextRequest } from "next/server";
 import fs from "fs/promises";
 import path from "path";
 import { WS, ensureWorkspace, mimeOf } from "@/lib/workspace";
+import { crossSiteBlocked, forbidden } from "@/lib/origin";
 
 export async function POST(req: NextRequest) {
+  if (crossSiteBlocked(req)) return forbidden();
   await ensureWorkspace();
   const form = await req.formData();
   const dir = String(form.get("dir") || "uploads").replace(/\.\./g, "");
