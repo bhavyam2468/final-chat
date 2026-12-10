@@ -505,8 +505,11 @@ export default function App() {
     let stop = false;
     const load = () => fetch("/api/proc").then((r) => r.json()).then((j) => { if (!stop && Array.isArray(j.procs)) setProcs(j.procs); }).catch(() => {});
     load();
-    const t = setInterval(load, 3000);
-    return () => { stop = true; clearInterval(t); };
+    // a hidden tab has nobody looking at the strip: skip those polls and catch up when it comes back
+    const t = setInterval(() => { if (!document.hidden) load(); }, 3000);
+    const onVis = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   // whether the user's own terminal is on (palette shows "Host terminal" only then)
   const [hostTerm, setHostTerm] = useState(false);
