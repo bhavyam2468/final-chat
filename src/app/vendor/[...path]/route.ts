@@ -21,7 +21,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ path: stri
   const root = ROOTS[lib];
   if (!root) return new Response("Not found", { status: 404 });
   const base = path.resolve(/*turbopackIgnore: true*/ process.cwd(), root);
-  const file = path.resolve(base, rest.join("/"));
+  const file = path.resolve(/*turbopackIgnore: true*/ base, rest.join("/"));
   if (!file.startsWith(base + path.sep)) return new Response("Forbidden", { status: 403 });
   try {
     const buf = await fs.readFile(file);
