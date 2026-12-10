@@ -1,12 +1,18 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "final-chat",
+  "description": "Local AI chat workspace: agent tools, a sandboxed workspace, generative UI blocks and canvases, any OpenAI-compatible model",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bhavyam2468/final-chat.git"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "for f in dev/tests/*.test.ts; do node --experimental-strip-types --no-warnings \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
