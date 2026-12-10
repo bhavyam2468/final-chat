@@ -639,7 +639,8 @@
     }
     const gone = [...missing].filter((k) => !known(k) && !(k in MAGIC));
     if (gone.length) issues.push(`undefined name${gone.length > 1 ? "s" : ""}: ${gone.slice(0, 8).join(", ")}`);
-    root.querySelectorAll("x-graph,x-plot,x-chart").forEach((g) => { const d = [...g.querySelectorAll("path,rect,circle")].length; if (!d) issues.push(`${g.tagName.toLowerCase()} drew nothing (check fn/data syntax)`); });
+    // a chart that is hidden right now (show="..." false, another deck slide) has not drawn yet: that is not broken
+    root.querySelectorAll("x-graph,x-plot,x-chart").forEach((g) => { if (!g.getClientRects().length) return; const d = [...g.querySelectorAll("path,rect,circle")].length; if (!d) issues.push(`${g.tagName.toLowerCase()} drew nothing (check fn/data syntax)`); });
     errs.forEach((e) => issues.push("error: " + e));
     if (issues.length) { post("issues", { issues: [...new Set(issues)].slice(0, 12) }); if (standalone) console.warn("[blocks] issues", issues); }
   }

@@ -7,9 +7,11 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const mode = req.nextUrl.searchParams.get("mode") === "general" ? "general" : "chat";
   if (!q) return Response.json([]);
+  // % and _ are LIKE wildcards: searching "50%" or "my_file" should match those characters literally
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await db.select({ convId: conversations.id, title: conversations.title, messageId: messages.id, content: messages.content, state: conversations.state })
     .from(messages).innerJoin(conversations, eq(messages.conversationId, conversations.id))
-    .where(or(ilike(messages.content, `%${q}%`), ilike(conversations.title, `%${q}%`))).orderBy(desc(messages.createdAt)).limit(200);
+    .where(or(ilike(messages.content, like), ilike(conversations.title, like))).orderBy(desc(messages.createdAt)).limit(200);
   const scoped = rows.filter((r) => (r.state?.mode === "general" || r.state?.mode === "search" ? "general" : "chat") === mode).slice(0, 40);
   return Response.json(scoped.map((r) => {
     const i = r.content.toLowerCase().indexOf(q.toLowerCase());

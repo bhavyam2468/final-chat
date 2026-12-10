@@ -30,7 +30,14 @@ function make(): NodePgDatabase {
   const url = process.env.DATABASE_URL;
   if (url) {
     const pool = (g.__wsPool ??= new Pool({ connectionString: url }));
-    g.__wsSchema ??= pool.query(DDL).then(() => undefined).catch((e) => console.warn("[db] schema init:", e.message));
+    if (!g.__wsSchema) {
+      // A pool spreads queries over several connections, so unlike PGlite nothing orders the DDL before the
+      // first app query. Gate every query on the schema so a fresh database never sees "relation does not exist".
+      const query = pool.query.bind(pool) as (...a: unknown[]) => Promise<unknown>;
+      g.__wsSchema = query(DDL).then(() => undefined).catch((e: Error) => console.warn("[db] schema init:", e.message));
+      const ready = g.__wsSchema;
+      (pool as unknown as { query: (...a: unknown[]) => Promise<unknown> }).query = (...a) => ready.then(() => query(...a));
+    }
     return drizzlePg(pool);
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports

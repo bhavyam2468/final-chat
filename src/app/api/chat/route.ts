@@ -59,6 +59,13 @@ export async function POST(req: NextRequest) {
   }
   const assistantId = nanoid(12);
   const c = conv;
+  // A second request for the same chat (double Enter, two tabs) can pass the check above while this one awaited
+  // the database. Two runs on one conversation would share the steer queue and overwrite each other, so re-check
+  // right before starting (no await in between) and drop the message we just saved.
+  if (activeRun(c.id)) {
+    if (userId) await db.delete(messages).where(eq(messages.id, userId));
+    return Response.json({ error: "This chat is still responding" }, { status: 409 });
+  }
   const { run, emit, finish, signal } = startRun(c.id, assistantId, parentId || "");
   emit({ t: "meta", conversationId: c.id, userId, assistantId, parentId, threadOf: b.threadOf || null, title: c.title, startedAt: run.startedAt });
   // the run is not tied to this request: it survives the viewer leaving

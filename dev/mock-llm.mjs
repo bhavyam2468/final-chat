@@ -28,7 +28,7 @@ root { max: wide }
 {"s":"Mathematics","t":"Definite integrals","q":"$\\int_0^{\\pi/2} \\sin^2 x\\,dx$ equals","o":["$\\frac{\\pi}{2}$","$\\frac{\\pi}{4}$","$1$","$\\pi$"],"a":"B"},
 {"s":"Mathematics","t":"Functions","q":"How many real roots does $x^3 - 3x + 1 = 0$ have? (see graph)","o":["0","1","2","3"],"a":"D","fn":"y=x^3-3x+1"}
 ]</script>
-<x-state submitted="false" res="[]" picks="[]"></x-state>
+<x-state submitted="false" res="[]" picks="[]" score="0"></x-state>
 <x-row class="bar">
   <h3>JEE Main · Mock 1</h3>
   <x-spacer></x-spacer>
